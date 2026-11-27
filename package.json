@@ -1,0 +1,42 @@
+{
+  "name": "fit-hcmus-mcp",
+  "version": "1.0.0",
+  "description": "Model Context Protocol (MCP) server for FIT@HCMUS Moodle LMS (https://courses.fit.hcmus.edu.vn/)",
+  "license": "MIT",
+  "author": "pnthuc",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pnthuc/fit-hcmus-mcp.git"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "fit-hcmus-mcp": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js",
+    "test": "node --import tsx --test tests/smoke.test.ts"
+  },
+  "keywords": [
+    "mcp",
+    "modelcontextprotocol",
+    "moodle",
+    "hcmus",
+    "fit-hcmus",
+    "lms"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

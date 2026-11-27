@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "fit-hcmus-moodle": {
+      "command": "node",
+      "args": [
+        "/path/to/fit-hcmus-mcp/dist/index.js"
+      ],
+      "env": {
+        "FIT_MOODLE_URL": "https://courses.fit.hcmus.edu.vn",
+        "FIT_MOODLE_TOKEN": "YOUR_32_CHAR_MOODLE_SECURITY_KEY"
+      }
+    }
+  }
+}
