@@ -9,7 +9,7 @@ Server giao tiếp qua chuẩn `stdio` và khai thác trực tiếp **Moodle Mob
 ## Tính năng nổi bật
 
 - **Hỗ trợ đầy đủ tài khoản SSO của trường** (`@student.hcmus.edu.vn` Microsoft / Google) lẫn tài khoản FIT qua 3 phương thức xác thực (`wstoken`, `MoodleSession` cookie, `username`/`password`).
-- **19 công cụ MCP chuyên biệt** bao phủ toàn bộ nhu cầu học tập: Môn học, Đề cương & Tài liệu, Tải tệp (`pluginfile.php`), Bài tập & Trạng thái nộp bài, Lịch Deadline (`GMT+7` kèm đếm ngược), Bảng điểm chi tiết, Diễn đàn Thông báo, Quiz và Thông báo hệ thống.
+- **21 công cụ MCP chuyên biệt** bao phủ toàn bộ nhu cầu học tập: Môn học, Đề cương & Tài liệu, Tải tệp (`pluginfile.php`), **Nộp bài tập trực tiếp** (`/webservice/upload.php` + `mod_assign_save_submission`), Trạng thái nộp bài (cá nhân & nhóm), Lịch Deadline (`GMT+7` kèm đếm ngược), Bảng điểm chi tiết, Diễn đàn Thông báo, Quiz và Thông báo hệ thống.
 - **Chuyển đổi HTML -> Markdown gọn sạch**, giữ nguyên liên kết, định dạng và tệp đính kèm, tiết kiệm context token cho LLM.
 - **Bảo mật**: Tự động lưu khóa xác thực cục bộ tại `~/.fit-hcmus-mcp/credentials.json` (`0600`) và chặn rò rỉ token ra ngoài domain `courses.fit.hcmus.edu.vn`.
 
@@ -77,7 +77,7 @@ Thêm mục `"fit-hcmus-moodle"` vào tệp `mcp_config.json` (ví dụ `~/.gemi
 
 ---
 
-## 4. Danh sách 19 Công cụ (MCP Tools)
+## 4. Danh sách 21 Công cụ (MCP Tools)
 
 | Nhóm | Tên Tool | Mô tả chức năng |
 | :--- | :--- | :--- |
@@ -89,8 +89,10 @@ Thêm mục `"fit-hcmus-moodle"` vào tệp `mcp_config.json` (ví dụ `~/.gemi
 | | `fit_search_courses` | Tìm kiếm môn học trên toàn hệ thống theo tên môn, mã lớp hoặc giảng viên. |
 | | `fit_get_course_contents` | Xem toàn bộ tuần học, đề cương, slide, link, bài tập, quiz của một môn (`course_id`). |
 | | `fit_download_file` | Tải slide PDF, đề Lab/Đồ án, tệp đính kèm về máy tính (tự động gắn `wstoken` an toàn). |
-| **Bài tập & Deadline** | `fit_list_assignments` | Liệt kê bài tập/đồ án trên một hoặc tất cả các môn, lọc `upcoming` / `overdue`, đếm ngược hạn nộp (`GMT+7`). |
-| | `fit_get_assignment_status` | Kiểm tra đã nộp bài chưa, danh sách tệp đã nộp, điểm số và nhận xét của giảng viên/TA. |
+| **Bài tập & Nộp bài** | `fit_list_assignments` | Liệt kê bài tập/đồ án trên một hoặc tất cả các môn, lọc `upcoming` / `overdue`, đếm ngược hạn nộp (`GMT+7`). |
+| | `fit_get_assignment_status` | Kiểm tra đã nộp bài chưa (cá nhân & nhóm), danh sách tệp đã nộp, điểm số và nhận xét của giảng viên/TA. |
+| | `fit_submit_assignment` | **Nộp bài tập trực tiếp** từ máy tính (một hoặc nhiều tệp `.zip`/`.pdf`/`.txt`... và/hoặc văn bản trực tuyến), tự động kiểm tra đối chiếu sau khi nộp. |
+| | `fit_remove_submission` | Gỡ bài nộp hiện tại trên Moodle (khi bài tập còn trong hạn cho phép sửa). |
 | | `fit_get_upcoming_deadlines` | Tổng hợp lịch sự kiện & deadline sắp tới từ Calendar / Timeline. |
 | **Bảng điểm** | `fit_get_grades_overview` | Xem tổng hợp điểm tổng kết của tất cả các môn học. |
 | | `fit_get_course_grades` | Xem điểm chi tiết từng cột (Lab, Quiz, Giữa kỳ, Đồ án, Cuối kỳ) trong một môn. |

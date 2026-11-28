@@ -26,7 +26,7 @@ export function createFitHcmusMcpServer(customConfig?: Partial<FitMoodleConfig>)
 
   const server = new McpServer({
     name: 'fit-hcmus-moodle',
-    version: '1.0.0',
+    version: '1.1.0',
   });
 
   registerAuthTools(server, client);

@@ -88,6 +88,7 @@ describe('End-to-End MCP Stdio Server & Mock Moodle LMS', () => {
   let mcpClient: Client;
   let transport: StdioClientTransport;
   let tempDir: string;
+  let submittedFilename: string | null = null;
 
   before(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fit-mcp-test-'));
@@ -253,10 +254,100 @@ describe('End-to-End MCP Stdio Server & Mock Moodle LMS', () => {
             );
             return;
 
+          case 'core_files_get_unused_draft_itemid':
+            res.end(JSON.stringify({ itemid: 777001 }));
+            return;
+
+          case 'mod_assign_get_submission_status':
+            res.end(
+              JSON.stringify({
+                lastattempt: {
+                  canedit: true,
+                  locked: false,
+                  graded: false,
+                  gradingstatus: 'notgraded',
+                  submission: submittedFilename
+                    ? {
+                        id: 901,
+                        userid: 9001,
+                        attemptnumber: 0,
+                        timecreated: 1760000100,
+                        timemodified: 1760000100,
+                        status: 'submitted',
+                        plugins: [
+                          {
+                            type: 'file',
+                            name: 'Nộp tập tin',
+                            fileareas: [
+                              {
+                                area: 'submission_files',
+                                files: [
+                                  {
+                                    filename: submittedFilename,
+                                    filesize: 128,
+                                    timemodified: 1760000100,
+                                    fileurl: `${mockBaseUrl}/webservice/pluginfile.php/10/assignsubmission_file/submission_files/901/${submittedFilename}`,
+                                  },
+                                ],
+                              },
+                            ],
+                          },
+                        ],
+                      }
+                    : {
+                        id: 901,
+                        userid: 9001,
+                        attemptnumber: 0,
+                        timecreated: 1760000000,
+                        timemodified: 1760000000,
+                        status: 'new',
+                        plugins: [],
+                      },
+                },
+              })
+            );
+            return;
+
+          case 'mod_assign_save_submission':
+            assert.equal(form.get('assignmentid'), '8801');
+            assert.equal(form.get('plugindata[files_filemanager]'), '777001');
+            submittedFilename = '22120001_Lab01.zip';
+            res.end(JSON.stringify([]));
+            return;
+
+          case 'mod_assign_remove_submission':
+            assert.equal(form.get('assignmentid'), '8801');
+            submittedFilename = null;
+            res.end(JSON.stringify([]));
+            return;
+
           default:
             res.end(JSON.stringify({ ok: true, wsfunction }));
             return;
         }
+      }
+
+      if (reqUrl.pathname === '/webservice/upload.php') {
+        if (!bodyStr.includes(MOCK_TOKEN) || !bodyStr.includes('22120001_Lab01.zip')) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Invalid upload', errorcode: 'uploaderror' }));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify([
+            {
+              component: 'user',
+              contextid: 55,
+              userid: 9001,
+              filearea: 'draft',
+              filename: '22120001_Lab01.zip',
+              filepath: '/',
+              itemid: 777001,
+            },
+          ])
+        );
+        return;
       }
 
       if (
@@ -308,9 +399,9 @@ describe('End-to-End MCP Stdio Server & Mock Moodle LMS', () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it('registers all 19 FIT@HCMUS Moodle tools over MCP stdio', async () => {
+  it('registers all 21 FIT@HCMUS Moodle tools over MCP stdio', async () => {
     const { tools } = await mcpClient.listTools();
-    assert.equal(tools.length, 19);
+    assert.equal(tools.length, 21);
     const names = tools.map((t) => t.name);
     assert.ok(names.includes('fit_get_public_config'));
     assert.ok(names.includes('fit_login'));
@@ -319,6 +410,8 @@ describe('End-to-End MCP Stdio Server & Mock Moodle LMS', () => {
     assert.ok(names.includes('fit_download_file'));
     assert.ok(names.includes('fit_list_assignments'));
     assert.ok(names.includes('fit_get_assignment_status'));
+    assert.ok(names.includes('fit_submit_assignment'));
+    assert.ok(names.includes('fit_remove_submission'));
     assert.ok(names.includes('fit_get_upcoming_deadlines'));
     assert.ok(names.includes('fit_get_course_grades'));
     assert.ok(names.includes('fit_list_forum_discussions'));
@@ -388,6 +481,37 @@ describe('End-to-End MCP Stdio Server & Mock Moodle LMS', () => {
     assert.equal(
       fs.readFileSync(savedFile, 'utf8'),
       '%PDF-1.4 mock slide content'
+    );
+
+    // End-to-end assignment file upload & submission verification
+    const localZip = path.join(tempDir, '22120001_Lab01.zip');
+    fs.writeFileSync(localZip, 'PK\x03\x04mockzippayload');
+
+    const submitRes = await mcpClient.callTool({
+      name: 'fit_submit_assignment',
+      arguments: {
+        assign_id: 8801,
+        file_paths: [localZip],
+      },
+    });
+    assert.ok(!submitRes.isError);
+    const submitText = (submitRes.content as Array<{ text: string }>)[0].text;
+    assert.match(submitText, /Nộp bài lên FIT@HCMUS Moodle thành công/);
+    assert.match(submitText, /Đã nộp \(Submitted for grading\)/);
+    assert.match(submitText, /22120001_Lab01\.zip/);
+
+    // Remove submission verification
+    const removeRes = await mcpClient.callTool({
+      name: 'fit_remove_submission',
+      arguments: {
+        assign_id: 8801,
+        confirm: true,
+      },
+    });
+    assert.ok(!removeRes.isError);
+    assert.match(
+      (removeRes.content as Array<{ text: string }>)[0].text,
+      /Chưa nộp bài/
     );
   });
 });

@@ -10,7 +10,11 @@ import {
   readPersistedCredentials,
   writePersistedCredentials,
 } from './config.js';
-import type { MoodlePublicConfig, MoodleSiteInfo } from './types.js';
+import type {
+  MoodleDraftUploadedFile,
+  MoodlePublicConfig,
+  MoodleSiteInfo,
+} from './types.js';
 
 export class MoodleApiError extends Error {
   public readonly errorcode?: string;
@@ -575,5 +579,122 @@ export class FitMoodleClient {
       sizeBytes: stat.size,
       contentType,
     };
+  }
+
+  /**
+   * Allocates an unused draft itemid in the current user's draft file area.
+   */
+  public async getUnusedDraftItemId(): Promise<number> {
+    try {
+      const res = await this.callWs<{ itemid: number }>(
+        'core_files_get_unused_draft_itemid'
+      );
+      if (typeof res?.itemid === 'number' && res.itemid > 0) {
+        return res.itemid;
+      }
+    } catch {
+      // Fallback to 0 (Moodle upload.php allocates a new itemid when itemid=0)
+    }
+    return 0;
+  }
+
+  /**
+   * Uploads one or more local files into a single Moodle user draft area (/webservice/upload.php)
+   * and returns the shared draft itemid ready for mod_assign_save_submission.
+   */
+  public async uploadFilesToDraftArea(
+    filePaths: string[]
+  ): Promise<{
+    itemid: number;
+    uploaded: Array<MoodleDraftUploadedFile & { sizeBytes: number }>;
+  }> {
+    if (filePaths.length === 0) {
+      throw new MoodleApiError('Danh sách tệp tải lên trống.', 'nofiles');
+    }
+
+    // Validate all local files exist before starting network uploads
+    const resolvedFiles = filePaths.map((fp) => {
+      const absPath = path.resolve(fp);
+      if (!fs.existsSync(absPath)) {
+        throw new MoodleApiError(
+          `Không tìm thấy tệp trên máy tính: ${absPath}`,
+          'filenotfound'
+        );
+      }
+      const stat = fs.statSync(absPath);
+      if (!stat.isFile()) {
+        throw new MoodleApiError(
+          `Đường dẫn không phải là tệp hợp lệ: ${absPath}`,
+          'notaregularfile'
+        );
+      }
+      return {
+        absPath,
+        filename: path.basename(absPath),
+        sizeBytes: stat.size,
+      };
+    });
+
+    const token = await this.ensureToken();
+    let draftItemId = await this.getUnusedDraftItemId();
+    const uploaded: Array<MoodleDraftUploadedFile & { sizeBytes: number }> = [];
+    const uploadUrl = `${this.baseUrl}/webservice/upload.php`;
+
+    for (const fileInfo of resolvedFiles) {
+      const blob = await fs.openAsBlob(fileInfo.absPath);
+      const form = new FormData();
+      form.append('token', token);
+      form.append('filearea', 'draft');
+      form.append('itemid', String(draftItemId));
+      form.append('filepath', '/');
+      form.append('file_1', blob, fileInfo.filename);
+
+      const res = await fetch(uploadUrl, {
+        method: 'POST',
+        body: form,
+      });
+
+      if (!res.ok) {
+        throw new MoodleApiError(
+          `HTTP ${res.status} khi tải tệp "${fileInfo.filename}" lên /webservice/upload.php`
+        );
+      }
+
+      const payload = (await res.json()) as unknown;
+
+      if (
+        payload &&
+        typeof payload === 'object' &&
+        !Array.isArray(payload) &&
+        ('error' in payload || 'exception' in payload || 'errorcode' in payload)
+      ) {
+        const errObj = payload as {
+          error?: string;
+          message?: string;
+          errorcode?: string;
+          exception?: string;
+        };
+        throw new MoodleApiError(
+          `Moodle từ chối tệp "${fileInfo.filename}": ${errObj.error || errObj.message || 'Lỗi tải tệp'} (${errObj.errorcode || 'uploaderror'})`,
+          errObj.errorcode,
+          errObj.exception
+        );
+      }
+
+      if (!Array.isArray(payload) || payload.length === 0) {
+        throw new MoodleApiError(
+          `Phản hồi không hợp lệ từ /webservice/upload.php cho tệp "${fileInfo.filename}"`
+        );
+      }
+
+      const first = payload[0] as MoodleDraftUploadedFile;
+      draftItemId = first.itemid;
+      uploaded.push({
+        ...first,
+        sizeBytes: fileInfo.sizeBytes,
+      });
+    }
+
+    return { itemid: draftItemId, uploaded };
   }
 }

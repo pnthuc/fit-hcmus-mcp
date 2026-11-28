@@ -125,12 +125,22 @@ export interface MoodleFileAttachment {
   mimetype?: string;
 }
 
+export interface MoodleAssignmentConfig {
+  plugin: string;
+  subtype: string;
+  name: string;
+  value: string;
+}
+
 export interface MoodleAssignment {
   id: number;
   cmid: number;
   course: number;
   name: string;
   nosubmissions?: number;
+  submissiondrafts?: number;
+  requiresubmissionstatement?: number;
+  teamsubmission?: number;
   duedate: number;
   allowsubmissionsfromdate: number;
   grade: number;
@@ -140,6 +150,24 @@ export interface MoodleAssignment {
   intro?: string;
   introfiles?: MoodleFileAttachment[];
   introattachments?: MoodleFileAttachment[];
+  configs?: MoodleAssignmentConfig[];
+}
+
+export interface MoodleDraftUploadedFile {
+  component: string;
+  contextid: number;
+  userid: string | number;
+  filearea: string;
+  filename: string;
+  filepath: string;
+  itemid: number;
+}
+
+export interface MoodleWsWarning {
+  item?: string;
+  itemid?: number;
+  warningcode: string;
+  message: string;
 }
 
 export interface MoodleAssignmentCourse {
@@ -165,21 +193,27 @@ export interface MoodleSubmissionPlugin {
   }>;
 }
 
+export interface MoodleSubmissionData {
+  id: number;
+  userid: number;
+  groupid?: number;
+  attemptnumber: number;
+  timecreated: number;
+  timemodified: number;
+  status: string; // 'new' | 'draft' | 'submitted'
+  plugins?: MoodleSubmissionPlugin[];
+}
+
 export interface MoodleSubmissionStatus {
   lastattempt?: {
-    submission?: {
-      id: number;
-      userid: number;
-      attemptnumber: number;
-      timecreated: number;
-      timemodified: number;
-      status: string; // 'new' | 'draft' | 'submitted'
-      plugins?: MoodleSubmissionPlugin[];
-    };
+    submission?: MoodleSubmissionData;
+    teamsubmission?: MoodleSubmissionData;
+    submissiongroup?: number;
     submissionsenabled?: boolean;
     locked?: boolean;
     graded?: boolean;
     canedit?: boolean;
+    caneditowner?: boolean;
     cansubmit?: boolean;
     extensionduedate?: number | null;
     gradingstatus?: string;
