@@ -10,6 +10,7 @@ import { type FitMoodleClient, MoodleApiError } from '../moodle-client.js';
 import type {
   MoodleAssignment,
   MoodleAssignmentCourse,
+  MoodleRemoveSubmissionResult,
   MoodleSubmissionData,
   MoodleSubmissionStatus,
   MoodleWsWarning,
@@ -441,18 +442,44 @@ export function registerAssignmentTools(
           );
         }
 
-        const warnings = await client.callWs<MoodleWsWarning[]>(
-          'mod_assign_remove_submission',
-          { assignmentid: assign_id }
+        const preStatus = await client.callWs<MoodleSubmissionStatus>(
+          'mod_assign_get_submission_status',
+          { assignid: assign_id }
         );
+        const preAttempt = preStatus.lastattempt;
+        const canEdit =
+          preAttempt?.canedit ?? preAttempt?.caneditowner ?? true;
+        if (preAttempt?.locked || canEdit === false) {
+          throw new MoodleApiError(
+            `Bài tập \`${assign_id}\` hiện đã khóa hoặc hết hạn cho phép chỉnh sửa/gỡ bài (\`canedit=false\`).`,
+            'submissionlocked'
+          );
+        }
 
-        if (Array.isArray(warnings) && warnings.length > 0) {
-          const warnMsg = warnings
-            .map((w) => `[${w.warningcode}] ${w.message}`)
-            .join('; ');
+        const siteInfo = await client.getSiteInfo();
+        const removeRes = await client.callWs<
+          MoodleRemoveSubmissionResult | MoodleWsWarning[]
+        >('mod_assign_remove_submission', {
+          assignid: assign_id,
+          userid: siteInfo.userid,
+        });
+
+        const warnings = Array.isArray(removeRes)
+          ? removeRes
+          : removeRes?.warnings ?? [];
+        const failed = Array.isArray(removeRes)
+          ? warnings.length > 0
+          : removeRes?.status === false ||
+            (removeRes?.status === undefined && warnings.length > 0);
+
+        if (failed) {
+          const warnMsg =
+            warnings.length > 0
+              ? warnings.map((w) => `[${w.warningcode}] ${w.message}`).join('; ')
+              : 'Moodle từ chối gỡ bài nộp (status=false).';
           throw new MoodleApiError(
             `Không thể xóa bài nộp: ${warnMsg}`,
-            warnings[0].warningcode
+            warnings[0]?.warningcode || 'removesubmissionfailed'
           );
         }
 
@@ -461,10 +488,21 @@ export function registerAssignmentTools(
           { assignid: assign_id }
         );
 
+        const warningLines =
+          warnings.length > 0
+            ? [
+                '',
+                `> ⚠️ **Lưu ý từ Moodle**: ${warnings
+                  .map((w) => `[${w.warningcode}] ${w.message}`)
+                  .join('; ')}`,
+              ]
+            : [];
+
         return [
           `# Đã xóa bài nộp của bài tập \`${assign_id}\``,
           '',
           ...formatSubmissionDetails(assign_id, postStatus),
+          ...warningLines,
         ].join('\n');
       })
   );

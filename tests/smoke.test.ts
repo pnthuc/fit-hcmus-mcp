@@ -316,9 +316,38 @@ describe('End-to-End MCP Stdio Server & Mock Moodle LMS', () => {
             return;
 
           case 'mod_assign_remove_submission':
-            assert.equal(form.get('assignmentid'), '8801');
+            if (
+              form.get('assignmentid') !== null ||
+              !form.get('assignid') ||
+              !form.get('userid')
+            ) {
+              res.end(
+                JSON.stringify({
+                  exception: 'invalid_parameter_exception',
+                  errorcode: 'invalidparameter',
+                  message: 'Phát hiện giá trị tham số không phù hợp',
+                })
+              );
+              return;
+            }
+            if (form.get('assignid') === '9999') {
+              res.end(
+                JSON.stringify({
+                  status: false,
+                  warnings: [
+                    {
+                      warningcode: 'cannotremovesubmission',
+                      message: 'Hết thời gian gỡ bài nộp',
+                    },
+                  ],
+                })
+              );
+              return;
+            }
+            assert.equal(form.get('assignid'), '8801');
+            assert.equal(form.get('userid'), '9001');
             submittedFilename = null;
-            res.end(JSON.stringify([]));
+            res.end(JSON.stringify({ status: true, warnings: [] }));
             return;
 
           default:
@@ -512,6 +541,20 @@ describe('End-to-End MCP Stdio Server & Mock Moodle LMS', () => {
     assert.match(
       (removeRes.content as Array<{ text: string }>)[0].text,
       /Chưa nộp bài/
+    );
+
+    // Remove submission failure / Moodle warning handling verification
+    const failedRemoveRes = await mcpClient.callTool({
+      name: 'fit_remove_submission',
+      arguments: {
+        assign_id: 9999,
+        confirm: true,
+      },
+    });
+    assert.equal(failedRemoveRes.isError, true);
+    assert.match(
+      (failedRemoveRes.content as Array<{ text: string }>)[0].text,
+      /cannotremovesubmission/
     );
   });
 });

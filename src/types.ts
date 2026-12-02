@@ -170,6 +170,11 @@ export interface MoodleWsWarning {
   message: string;
 }
 
+export interface MoodleRemoveSubmissionResult {
+  status?: boolean;
+  warnings?: MoodleWsWarning[];
+}
+
 export interface MoodleAssignmentCourse {
   id: number;
   fullname: string;
