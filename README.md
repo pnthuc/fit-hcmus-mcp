@@ -1,3 +1,5 @@
+[![M8ven Verified](https://m8ven.ai/badge/mcp/pnthuc-fit-hcmus-mcp-zc9s3g?variant=verified&v=78eb96e0b3b17acce0632304c3351c26)](https://m8ven.ai/mcp/pnthuc-fit-hcmus-mcp-zc9s3g?s=readme)
+
 # FIT@HCMUS Moodle MCP Server
 
 MCP (**Model Context Protocol**) Server dành cho hệ thống quản lý học tập **Moodle Khoa Công nghệ Thông tin – Trường ĐH Khoa học Tự nhiên, ĐHQG-HCM** (`https://courses.fit.hcmus.edu.vn/`).
